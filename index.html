@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tebak Kata Mabar</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d1020;
+      --card: #191e35;
+      --line: #343c5d;
+      --text: #f5f7ff;
+      --muted: #aeb8d7;
+      --accent: #a78bfa;
+      --green: #6ee7b7;
+      --red: #fda4af;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #292454, var(--bg) 55%);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main { max-width: 820px; margin: auto; padding: 32px 16px 64px; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { font-size: clamp(2rem, 7vw, 3.2rem); margin-bottom: 8px; }
+    h2 { font-size: 1.22rem; margin-bottom: 12px; }
+    .subtitle, .muted { color: var(--muted); }
+    .card {
+      background: rgba(25, 30, 53, .96);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 22px;
+      margin-top: 18px;
+      box-shadow: 0 14px 36px #0003;
+    }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .grid > div { min-width: 0; }
+    @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+
+    label { display: block; font-weight: 700; margin-bottom: 6px; }
+    input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 13px;
+      background: #101528;
+      color: var(--text);
+      font: inherit;
+      margin-bottom: 14px;
+    }
+    input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 18px;
+      background: var(--accent);
+      color: #171128;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button:hover { filter: brightness(1.1); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .secondary { background: #313a5b; color: #fff; }
+
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .spread { justify-content: space-between; }
+    .badge {
+      display: inline-block;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: #39315d;
+      color: #ddd6fe;
+      font-weight: 700;
+      font-size: .85rem;
+    }
+    .code { font-size: 1.8rem; letter-spacing: .18em; font-weight: 900; }
+    .question { font-size: clamp(1.3rem, 4vw, 1.8rem); font-weight: 800; }
+
+    .players { list-style: none; padding: 0; margin: 0; }
+    .players li {
+      display: flex; justify-content: space-between; gap: 12px;
+      padding: 10px 0; border-bottom: 1px solid var(--line);
+    }
+    .players li:last-child { border: 0; }
+
+    .notice { min-height: 24px; margin: 12px 0 0; color: var(--green); }
+    .error { color: var(--red); }
+    .hidden { display: none !important; }
+    .small { font-size: .9rem; }
+
+    /* --- Obrolan ruang --- */
+    .chat-card { display: flex; flex-direction: column; gap: 10px; }
+    .chat-list {
+      list-style: none;
+      margin: 0;
+      padding: 10px;
+      height: 240px;
+      overflow-y: auto;
+      background: #101528;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      scrollbar-width: thin;
+    }
+    .chat-msg { font-size: .95rem; line-height: 1.35; word-break: break-word; }
+    .chat-msg.mine .chat-who { color: var(--accent); }
+    .chat-who { font-weight: 800; color: var(--green); margin-right: 6px; }
+    .chat-time { color: var(--muted); font-size: .75rem; margin-left: 6px; }
+    .chat-form { display: flex; gap: 8px; }
+    .chat-form input { margin-bottom: 0; flex: 1; min-width: 0; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <span class="badge">🎮 Main bareng, di mana saja</span>
+    <h1>Tebak Kata Mabar</h1>
+    <p class="subtitle">Buat ruang, undang teman, adu cepat menjawab sambil ngobrol!</p>
+  </header>
+
+  <!-- ===== HALAMAN DEPAN ===== -->
+  <section id="home" class="card">
+    <h2>Masuk ke permainan</h2>
+    <label for="name">Nama kamu</label>
+    <input id="name" maxlength="20" placeholder="Contoh: Dek Bayi" autocomplete="nickname">
+
+    <div class="grid">
+      <div>
+        <h3>Buat ruang baru</h3>
+        <p class="muted small">Kamu jadi host dan bisa memulai permainan.</p>
+        <button id="createBtn" disabled>Buat ruang</button>
+      </div>
+      <div>
+        <h3>Gabung teman</h3>
+        <label for="roomInput">Kode ruang</label>
+        <input id="roomInput" maxlength="6" placeholder="Contoh: A3B7CD" autocapitalize="characters">
+        <button id="joinBtn" class="secondary" disabled>Gabung ruang</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== DALAM RUANG ===== -->
+  <section id="room" class="hidden">
+    <div class="card">
+      <div class="row spread">
+        <div>
+          <div class="muted small">Kode ruang — bagikan ke teman</div>
+          <div id="roomCode" class="code"></div>
+        </div>
+        <button id="copyBtn" class="secondary">Salin kode</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <section class="card">
+          <!-- Ruang tunggu -->
+          <div id="waitingView" class="hidden">
+            <h2>Ruang tunggu</h2>
+            <p class="muted">Tunggu teman bergabung, lalu host memulai permainan.</p>
+            <button id="startBtn" class="hidden">Mulai permainan</button>
+            <p id="waitingHost" class="muted hidden">Menunggu host memulai…</p>
+          </div>
+
+          <!-- Sedang bermain -->
+          <div id="playingView" class="hidden">
+            <span id="roundLabel" class="badge"></span>
+            <p id="question" class="question"></p>
+            <form id="answerForm">
+              <label for="answerInput">Jawabanmu</label>
+              <input id="answerInput" maxlength="50" autocomplete="off" placeholder="Ketik jawaban di sini">
+              <button type="submit">Jawab</button>
+            </form>
+            <p class="muted small">Pemain pertama yang menjawab benar dapat 10 poin.</p>
+            <p id="answerNotice" class="notice"></p>
+            <div id="nextArea" class="hidden">
+              <p id="winnerText"></p>
+              <button id="nextBtn" class="hidden">Ronde berikutnya</button>
+              <p id="nextWaiting" class="muted hidden">Menunggu host melanjutkan…</p>
+            </div>
+          </div>
+
+          <!-- Selesai -->
+          <div id="finishedView" class="hidden">
+            <h2>🎉 Permainan selesai!</h2>
+            <p id="champion"></p>
+            <button id="restartBtn" class="hidden">Main lagi</button>
+            <p id="restartWaiting" class="muted hidden">Menunggu host memulai lagi…</p>
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <section class="card">
+          <h2>🏆 Pemain &amp; skor</h2>
+          <ul id="playerList" class="players"></ul>
+          <p class="muted small">Maksimal 8 pemain per ruang.</p>
+        </section>
+      </div>
+    </div>
+
+    <!-- Obrolan -->
+    <section class="card chat-card">
+      <h2>💬 Obrolan ruang</h2>
+      <ul id="chatList" class="chat-list" aria-live="polite"></ul>
+      <form id="chatForm" class="chat-form">
+        <input id="chatInput" maxlength="200" autocomplete="off" placeholder="Tulis pesan…" aria-label="Pesan obrolan">
+        <button type="submit">Kirim</button>
+      </form>
+      <p class="muted small">Menampilkan 50 pesan terakhir. Hanya pemain di ruang ini yang bisa membaca.</p>
+    </section>
+
+    <p style="margin-top:18px">
+      <button id="leaveBtn" class="secondary">Keluar dari ruang</button>
+    </p>
+  </section>
+
+  <p id="status" class="notice" aria-live="polite">Menghubungkan ke Firebase…</p>
+</main>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import {
+    getAuth, signInAnonymously
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+  import {
+    getDatabase, ref, onValue, runTransaction,
+    push, query, limitToLast, onChildAdded
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+  /* ====== GANTI DENGAN KONFIGURASI PROYEK FIREBASE KAMU ====== */
+  const firebaseConfig = {
+    apiKey: "GANTI_API_KEY",
+    authDomain: "GANTI_PROJECT_ID.firebaseapp.com",
+    databaseURL: "https://GANTI_PROJECT_ID-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "GANTI_PROJECT_ID",
+    appId: "GANTI_APP_ID"
+  };
+  /* ========================================================== */
+
+  const questions = [
+    { clue: "Buah kuning yang disukai monyet?", answers: ["pisang"] },
+    { clue: "Hewan berkaki delapan yang membuat jaring?", answers: ["laba laba"] },
+    { clue: "Planet tempat manusia tinggal?", answers: ["bumi"] },
+    { clue: "Lawan kata dari panas?", answers: ["dingin"] },
+    { clue: "Alat penunjuk waktu yang dipakai di pergelangan tangan?", answers: ["jam", "jam tangan"] }
+  ];
+
+  const MAX_CHAT_LENGTH = 200;
+  const $ = id => document.getElementById(id);
+
+  const normalize = value => value
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  let db, uid;
+  let currentCode = null;
+  let latestRoom = null;
+  let roomListener = null;
+  let chatListener = null;
+
+  function status(message, isError = false) {
+    $("status").textContent = message;
+    $("status").classList.toggle("error", isError);
+  }
+  function show(id, visible) {
+    $(id).classList.toggle("hidden", !visible);
+  }
+  function getName() {
+    return $("name").value.trim().slice(0, 20);
+  }
+  function generateCode() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = new Uint8Array(6);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, n => chars[n % chars.length]).join("");
+  }
+
+  /* ================= RUANG ================= */
+
+  function watchRoom(code) {
+    currentCode = code;
+    $("roomCode").textContent = code;
+    $("chatList").replaceChildren();
+    $("chatInput").value = "";
+    $("answerInput").value = "";
+    $("answerNotice").textContent = "";
+    show("home", false);
+    show("room", true);
+
+    if (roomListener) roomListener();
+    if (chatListener) chatListener();
+
+    roomListener = onValue(
+      ref(db, `rooms/${code}`),
+      snapshot => {
+        const room = snapshot.val();
+        if (!room) {
+          status("Ruang tidak ditemukan atau sudah dihapus.", true);
+          return;
+        }
+        latestRoom = room;
+        render(room);
+      },
+      error => status(`Gagal membaca ruang: ${error.message}`, true)
+    );
+
+    chatListener = onChildAdded(
+      query(ref(db, `rooms/${code}/chat`), limitToLast(50)),
+      snapshot => appendChat(snapshot.val()),
+      error => status(`Gagal memuat obrolan: ${error.message}`, true)
+    );
+  }
+
+  function render(room) {
+    const isHost = room.hostId === uid;
+
+    const players = Object.entries(room.players || {})
+      .map(([id, player]) => ({ id, ...player }))
+      .sort((a, b) => (b.score || 0) - (a.score || 0));
+
+    const list = $("playerList");
+    list.replaceChildren();
+    for (const player of players) {
+      const li = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = player.name +
+        (player.id === room.hostId ? " 👑" : "") +
+        (player.id === uid ? " (kamu)" : "");
+      const score = document.createElement("strong");
+      score.textContent = `${player.score || 0} poin`;
+      li.append(name, score);
+      list.append(li);
+    }
+
+    show("waitingView", room.phase === "waiting");
+    show("playingView", room.phase === "playing");
+    show("finishedView", room.phase === "finished");
+    show("startBtn", isHost);
+    show("waitingHost", !isHost);
+
+    if (room.phase === "playing") {
+      const index = Number(room.round) || 0;
+      $("roundLabel").textContent = `Ronde ${index + 1} / ${questions.length}`;
+      $("question").textContent = questions[index]?.clue || "Pertanyaan tidak tersedia.";
+
+      const solved = Boolean(room.roundWinner);
+      show("answerForm", !solved);
+      show("nextArea", solved);
+      show("nextBtn", solved && isHost);
+      show("nextWaiting", solved && !isHost);
+
+      if (solved) {
+        $("winnerText").textContent =
+          `🎉 ${room.roundWinner.name} menjawab benar dan dapat 10 poin!`;
+        $("nextBtn").textContent =
+          index >= questions.length - 1 ? "Lihat hasil" : "Ronde berikutnya";
+      }
+    }
+
+    if (room.phase === "finished") {
+      const topScore = players[0]?.score || 0;
+      const winners = players.filter(p => (p.score || 0) === topScore);
+      $("champion").textContent = players.length
+        ? `Juara: ${winners.map(p => p.name).join(", ")} — ${topScore} poin!`
+        : "Belum ada pemain.";
+      show("restartBtn", isHost);
+      show("restartWaiting", !isHost);
+    }
+  }
+
+  async function createRoom() {
+    const name = getName();
+    if (!name) return status("Isi nama kamu dulu, ya.", true);
+
+    try {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const code = generateCode();
+        const result = await runTransaction(ref(db, `rooms/${code}`), existing => {
+          if (existing !== null) return;          // kode sudah dipakai, batalkan
+          return {
+            hostId: uid,
+            phase: "waiting",
+            round: 0,
+            roundWinner: null,
+            createdAt: Date.now(),
+            players: { [uid]: { name, score: 0 } }
+          };
+        });
+        if (result.committed) {
+          watchRoom(code);
+          status("Ruang dibuat. Bagikan kodenya ke teman!");
+          return;
+        }
+      }
+      status("Gagal membuat kode unik. Coba lagi.", true);
+    } catch (error) {
+      status(`Gagal membuat ruang: ${error.message}`, true);
+    }
+  }
+
+  async function joinRoom() {
+    const name = getName();
+    const code = $("roomInput").value.trim().toUpperCase();
+    if (!name) return status("Isi nama kamu dulu, ya.", true);
+    if (!/^[A-Z2-9]{6}$/.test(code)) {
+      return status("Kode ruang harus 6 karakter.", true);
+    }
+
+    let reason = "Ruang tidak ditemukan.";
+    try {
+      const result = await runTransaction(ref(db, `rooms/${code}`), room => {
+        if (!room) return;                         // batalkan
+        if (room.phase !== "waiting" && !room.players?.[uid]) {
+          reason = "Permainan sudah dimulai.";
+          return;
+        }
+        room.players ||= {};
+        if (!room.players[uid] && Object.keys(room.players).length >= 8) {
+          reason = "Ruang sudah penuh (maksimal 8 pemain).";
+          return;
+        }
+        room.players[uid] ||= { name, score: 0 };
+        return room;
+      });
+      if (!result.committed) return status(reason, true);
+      watchRoom(code);
+      status("Berhasil bergabung!");
+    } catch (error) {
+      status(`Gagal bergabung: ${error.message}`, true);
+    }
+  }
+
+  async function updateRoom(mutator) {
+    if (!currentCode) return;
+    try {
+      await runTransaction(ref(db, `rooms/${currentCode}`), room => {
+        if (!room || room.hostId !== uid) return;   // hanya host yang boleh
+        return mutator(room);
+      });
+    } catch (error) {
+      status(`Perubahan gagal: ${error.message}`, true);
+    }
+  }
+
+  /* ================= OBROLAN ================= */
+
+  function appendChat(msg) {
+    if (!msg || typeof msg.text !== "string" || !msg.text) return;
+
+    const list = $("chatList");
+    const item = document.createElement("li");
+    item.className = "chat-msg" + (msg.uid === uid ? " mine" : "");
+
+    const who = document.createElement("span");
+    who.className = "chat-who";
+    who.textContent = msg.name || "Pemain";
+
+    const text = document.createElement("span");
+    text.className = "chat-text";
+    text.textContent = msg.text;                  // textContent: aman dari HTML/script
+
+    const time = document.createElement("span");
+    time.className = "chat-time";
+    const ts = Number(msg.ts) || Date.now();
+    time.textContent = new Date(ts).toLocaleTimeString("id-ID", {
+      hour: "2-digit", minute: "2-digit"
+    });
+
+    item.append(who, text, time);
+    list.append(item);
+
+    // gulir ke bawah hanya kalau pemain sedang berada di dasar daftar
+    const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+    if (nearBottom || msg.uid === uid) list.scrollTop = list.scrollHeight;
+  }
+
+  $("chatForm").onsubmit = async event => {
+    event.preventDefault();
+    if (!currentCode) return;
+
+    const text = $("chatInput").value.trim().slice(0, MAX_CHAT_LENGTH);
+    if (!text) return;
+
+    const name = latestRoom?.players?.[uid]?.name || getName() || "Pemain";
+    $("chatInput").value = "";
+
+    try {
+      await push(ref(db, `rooms/${currentCode}/chat`), {
+        uid, name, text, ts: Date.now()
+      });
+    } catch (error) {
+      $("chatInput").value = text;                // kembalikan teks agar tidak hilang
+      status(`Gagal mengirim pesan: ${error.message}`, true);
+    }
+  };
+
+  /* ================= TOMBOL ================= */
+
+  $("createBtn").onclick = createRoom;
+  $("joinBtn").onclick = joinRoom;
+
+  $("startBtn").onclick = () => updateRoom(room => {
+    if (room.phase !== "waiting") return;
+    room.phase = "playing";
+    room.round = 0;
+    room.roundWinner = null;
+    return room;
+  });
+
+  $("answerForm").onsubmit = async event => {
+    event.preventDefault();
+    if (!latestRoom || !currentCode) return;
+
+    const round = Number(latestRoom.round) || 0;
+    const guess = normalize($("answerInput").value);
+    if (!guess) return;
+
+    if (!questions[round]?.answers.includes(guess)) {
+      $("answerNotice").textContent = "Belum tepat, coba lagi!";
+      return;
+    }
+
+    $("answerNotice").textContent = "Mengirim jawaban…";
+    try {
+      const result = await runTransaction(ref(db, `rooms/${currentCode}`), room => {
+        if (!room || room.phase !== "playing") return;
+        if (Number(room.round) !== round || room.roundWinner) return;
+        if (!room.players?.[uid]) return;
+        room.players[uid].score = (room.players[uid].score || 0) + 10;
+        room.roundWinner = { id: uid, name: room.players[uid].name };
+        return room;
+      });
+      $("answerNotice").textContent = result.committed
+        ? "Jawaban benar! +10 poin"
+        : "Ronde ini sudah dijawab pemain lain.";
+      $("answerInput").value = "";
+    } catch (error) {
+      $("answerNotice").textContent = `Gagal mengirim jawaban: ${error.message}`;
+    }
+  };
+
+  $("nextBtn").onclick = () => updateRoom(room => {
+    if (room.phase !== "playing" || !room.roundWinner) return;
+    const round = Number(room.round) || 0;
+    if (round >= questions.length - 1) {
+      room.phase = "finished";
+    } else {
+      room.round = round + 1;
+      room.roundWinner = null;
+    }
+    return room;
+  });
+
+  $("restartBtn").onclick = () => updateRoom(room => {
+    if (room.phase !== "finished") return;
+    for (const player of Object.values(room.players || {})) player.score = 0;
+    room.phase = "waiting";
+    room.round = 0;
+    room.roundWinner = null;
+    return room;
+  });
+
+  $("copyBtn").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(currentCode);
+      status("Kode ruang disalin!");
+    } catch {
+      status(`Salin manual kode ini: ${currentCode}`);
+    }
+  };
+
+  $("leaveBtn").onclick = async () => {
+    if (!currentCode) return;
+    const code = currentCode;
+
+    try {
+      await runTransaction(ref(db, `rooms/${code}`), room => {
+        if (!room) return;
+        if (room.players) delete room.players[uid];
+        const remaining = Object.keys(room.players || {});
+        if (!remaining.length) return null;              // hapus ruang kosong
+        if (room.hostId === uid) room.hostId = remaining[0];
+        return room;
+      });
+    } catch (error) {
+      status(`Gagal keluar: ${error.message}`, true);
+      return;
+    }
+
+    if (roomListener) roomListener();
+    if (chatListener) chatListener();
+    roomListener = chatListener = null;
+    currentCode = null;
+    latestRoom = null;
+
+    $("chatList").replaceChildren();
+    $("chatInput").value = "";
+    $("answerInput").value = "";
+    $("answerNotice").textContent = "";
+    $("roomInput").value = "";
+    show("room", false);
+    show("home", true);
+    status("Kamu sudah keluar dari ruang.");
+  };
+
+  /* ================= MASUK ================= */
+
+  try {
+    const app = initializeApp(firebaseConfig);
+    db = getDatabase(app);
+    const credential = await signInAnonymously(getAuth(app));
+    uid = credential.user.uid;
+    $("createBtn").disabled = false;
+    $("joinBtn").disabled = false;
+    status("Siap bermain!");
+  } catch (error) {
+    status(`Gagal terhubung. Periksa firebaseConfig: ${error.message}`, true);
+  }
+</script>
+</body>
+</html>
